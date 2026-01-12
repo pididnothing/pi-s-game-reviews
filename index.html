@@ -38,7 +38,10 @@
             <button onclick="clearSelections()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Clear All</button>
         </div>
 
-        <div id="output" class="hidden bg-gray-950 p-3 rounded text-xs whitespace-pre-wrap border border-gray-700 max-h-32 overflow-y-auto"></div>
+        <div class="flex gap-2">
+            <div id="output" class="hidden flex-1 bg-gray-950 p-3 rounded text-xs whitespace-pre-wrap border border-gray-700 max-h-32 overflow-y-auto"></div>
+            <div id="imagePreview" class="hidden flex-1 bg-gray-950 p-3 rounded border border-gray-700 max-h-32 overflow-y-auto flex items-start justify-center"></div>
+        </div>
     </div>
 
     <canvas id="hiddenCanvas" class="hidden"></canvas>
@@ -245,13 +248,7 @@
             }
         }
 
-        async function copyAsImage() {
-            const output = document.getElementById('output');
-            if (!output.textContent) {
-                showNotification('Generate review first!');
-                return;
-            }
-
+        function generateImageCanvas() {
             const gameName = document.getElementById('gameName').value;
             
             // Collect categories with selected options
@@ -274,8 +271,7 @@
             });
 
             if (reviewData.length === 0) {
-                showNotification('No options selected!');
-                return;
+                return null;
             }
             
             // Canvas settings
@@ -309,7 +305,7 @@
             
             // Calculate canvas size
             const titleHeight = gameName ? lineHeight * 2.5 : 0;
-            const heightPerCategory = categorySpacing + (lineHeight * 1.2); // category + max 1 selection line + spacing
+            const heightPerCategory = categorySpacing + (lineHeight * 1.2);
             canvas.width = (maxColumnWidth * columns) + (columnGap * (columns - 1)) + (padding * 2);
             canvas.height = (itemsPerColumn * heightPerCategory) + (padding * 2) + titleHeight;
             
@@ -348,6 +344,27 @@
                 });
             });
             
+            return canvas;
+        }
+
+        async function copyAsImage() {
+            const canvas = generateImageCanvas();
+            if (!canvas) {
+                showNotification('No options selected!');
+                return;
+            }
+
+            // Show preview
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '';
+            const img = document.createElement('img');
+            img.src = canvas.toDataURL();
+            img.style.maxWidth = '100%';
+            img.style.height = 'auto';
+            preview.appendChild(img);
+            preview.classList.remove('hidden');
+
+            
             // Convert to blob and copy
             canvas.toBlob(async (blob) => {
                 try {
@@ -375,6 +392,10 @@
             const output = document.getElementById('output');
             output.classList.add('hidden');
             output.textContent = '';
+            
+            const preview = document.getElementById('imagePreview');
+            preview.classList.add('hidden');
+            preview.innerHTML = '';
         }
 
         function showNotification(message) {

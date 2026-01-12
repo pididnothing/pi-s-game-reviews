@@ -34,11 +34,14 @@
         <div class="flex gap-2 justify-center mb-2">
             <button onclick="generateReview()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Generate Review</button>
             <button onclick="copyToClipboard()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Copy to Clipboard</button>
+            <button onclick="copyAsImage()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Copy as Image</button>
             <button onclick="clearSelections()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Clear All</button>
         </div>
 
         <div id="output" class="hidden bg-gray-950 p-3 rounded text-xs whitespace-pre-wrap border border-gray-700 max-h-32 overflow-y-auto"></div>
     </div>
+
+    <canvas id="hiddenCanvas" class="hidden"></canvas>
 
     <script>
         const reviewTemplate = {
@@ -240,6 +243,123 @@
             } else {
                 showNotification('Generate review first!');
             }
+        }
+
+        async function copyAsImage() {
+            const output = document.getElementById('output');
+            if (!output.textContent) {
+                showNotification('Generate review first!');
+                return;
+            }
+
+            const gameName = document.getElementById('gameName').value;
+            
+            // Collect categories with selected options
+            const reviewData = [];
+            Object.entries(reviewTemplate).forEach(([category, options]) => {
+                if (category === "Audience") {
+                    if (selections[category] && selections[category].length > 0) {
+                        const selectedWithNumbers = selections[category].map(sel => {
+                            const index = options.indexOf(sel) + 1;
+                            return `${index}. ${sel}`;
+                        });
+                        reviewData.push({ category, selections: selectedWithNumbers });
+                    }
+                } else {
+                    if (selections[category]) {
+                        const index = options.indexOf(selections[category]) + 1;
+                        reviewData.push({ category, selections: [`${index}. ${selections[category]}`] });
+                    }
+                }
+            });
+
+            if (reviewData.length === 0) {
+                showNotification('No options selected!');
+                return;
+            }
+            
+            // Canvas settings
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const fontSize = 16;
+            const categoryFontSize = 18;
+            const lineHeight = 24;
+            const categorySpacing = 32;
+            const padding = 30;
+            const columnGap = 50;
+            const columns = 3;
+            
+            // Calculate items per column
+            const itemsPerColumn = Math.ceil(reviewData.length / columns);
+            
+            // Calculate max width per column
+            ctx.font = `bold ${categoryFontSize}px 'Courier New', monospace`;
+            let maxColumnWidth = 0;
+            reviewData.forEach(item => {
+                const categoryWidth = ctx.measureText(item.category).width;
+                if (categoryWidth > maxColumnWidth) maxColumnWidth = categoryWidth;
+                
+                ctx.font = `${fontSize}px 'Courier New', monospace`;
+                item.selections.forEach(sel => {
+                    const selWidth = ctx.measureText(sel).width;
+                    if (selWidth > maxColumnWidth) maxColumnWidth = selWidth;
+                });
+                ctx.font = `bold ${categoryFontSize}px 'Courier New', monospace`;
+            });
+            
+            // Calculate canvas size
+            const titleHeight = gameName ? lineHeight * 2.5 : 0;
+            const heightPerCategory = categorySpacing + (lineHeight * 1.2); // category + max 1 selection line + spacing
+            canvas.width = (maxColumnWidth * columns) + (columnGap * (columns - 1)) + (padding * 2);
+            canvas.height = (itemsPerColumn * heightPerCategory) + (padding * 2) + titleHeight;
+            
+            // Background
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Title if game name exists
+            let currentY = padding;
+            if (gameName) {
+                ctx.font = `bold ${fontSize + 6}px 'Courier New', monospace`;
+                ctx.fillStyle = '#4a9eff';
+                ctx.fillText(gameName, padding, currentY);
+                currentY += lineHeight * 2.5;
+            }
+            
+            ctx.textBaseline = 'top';
+            
+            // Draw review data in columns
+            reviewData.forEach((item, i) => {
+                const column = Math.floor(i / itemsPerColumn);
+                const row = i % itemsPerColumn;
+                const x = padding + (column * (maxColumnWidth + columnGap));
+                const y = currentY + (row * heightPerCategory);
+                
+                // Draw category
+                ctx.font = `bold ${categoryFontSize}px 'Courier New', monospace`;
+                ctx.fillStyle = '#4a9eff';
+                ctx.fillText(item.category, x, y);
+                
+                // Draw selections
+                ctx.font = `${fontSize}px 'Courier New', monospace`;
+                ctx.fillStyle = '#5dff5d';
+                item.selections.forEach((sel, selIndex) => {
+                    ctx.fillText(sel, x, y + lineHeight + (selIndex * lineHeight * 0.9));
+                });
+            });
+            
+            // Convert to blob and copy
+            canvas.toBlob(async (blob) => {
+                try {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({ 'image/png': blob })
+                    ]);
+                    showNotification('Copied as image!');
+                } catch (err) {
+                    console.error('Failed to copy image:', err);
+                    showNotification('Failed to copy image');
+                }
+            });
         }
 
         function clearSelections() {

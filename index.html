@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Review Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        .notification {
+            animation: slideIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 font-mono overflow-hidden">
+    <div class="h-screen flex flex-col p-3">
+        <h1 class="text-center text-blue-400 text-lg font-bold mb-2">🎮 Pi's Game Review Generator</h1>
+        
+        <div class="mb-2">
+            <input type="text" id="gameName" placeholder="Enter game name..." class="w-full bg-gray-800 text-gray-200 px-3 py-1.5 rounded text-sm border border-gray-700 focus:outline-none focus:border-blue-500">
+        </div>
+        
+        <div id="reviewForm" class="flex-1 grid grid-cols-4 gap-2 overflow-y-auto mb-2"></div>
+
+        <div class="flex gap-2 justify-center mb-2">
+            <button onclick="generateReview()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Generate Review</button>
+            <button onclick="copyToClipboard()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Copy to Clipboard</button>
+            <button onclick="clearSelections()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-1.5 rounded text-sm transition">Clear All</button>
+        </div>
+
+        <div id="output" class="hidden bg-gray-950 p-3 rounded text-xs whitespace-pre-wrap border border-gray-700 max-h-32 overflow-y-auto"></div>
+    </div>
+
+    <script>
+        const reviewTemplate = {
+            "Graphics": [
+                "You forget what reality is",
+                "Beautiful",
+                "Good",
+                "Decent",
+                "Bad",
+                "Don't look too long at it",
+                "MS-DOS"
+            ],
+            "Gameplay": [
+                "Very good",
+                "Good",
+                "It's just gameplay",
+                "Mehh",
+                "Watch paint dry instead",
+                "Just don't"
+            ],
+            "Audio": [
+                "Eargasm",
+                "Very good",
+                "Good",
+                "Not too bad",
+                "Bad",
+                "I'm now deaf"
+            ],
+            "Audience": [
+                "Kids",
+                "Teens",
+                "Adults",
+                "Grandma"
+            ],
+            "PC Requirements": [
+                "Check if you can run paint",
+                "Potato",
+                "Decent",
+                "Fast",
+                "Rich boi",
+                "Ask NASA if they have a spare computer"
+            ],
+            "Game Size": [
+                "Floppy Disk",
+                "Old Fashioned",
+                "Workable",
+                "Big",
+                "Will eat 15% of your 1TB hard drive",
+                "You will want an entire hard drive to hold it",
+                "You will need to invest in a black hole to hold all the data"
+            ],
+            "Difficulty": [
+                "Just press 'W'",
+                "Easy",
+                "Easy to learn / Hard to master",
+                "Significant brain usage",
+                "Difficult",
+                "Dark Souls"
+            ],
+            "Grind": [
+                "Nothing to grind",
+                "Only if u care about leaderboards/ranks",
+                "Isn't necessary to progress",
+                "Average grind level",
+                "Too much grind",
+                "You'll need a second life for grinding"
+            ],
+            "Story": [
+                "No Story",
+                "Some lore",
+                "Average",
+                "Good",
+                "Lovely",
+                "It'll replace your life"
+            ],
+            "Game Time": [
+                "Long enough for a cup of coffee",
+                "Short",
+                "Average",
+                "Long",
+                "To infinity and beyond"
+            ],
+            "Price": [
+                "It's free!",
+                "Worth the price",
+                "If it's on sale",
+                "If u have some spare money left",
+                "Not recommended",
+                "You could also just burn your money"
+            ],
+            "Bugs": [
+                "Never heard of",
+                "Minor bugs",
+                "Can get annoying",
+                "ARK: Survival Evolved",
+                "The game itself is a big terrarium for bugs"
+            ],
+            "? / 10": [
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"
+            ]
+        };
+
+        const selections = {};
+
+        function initializeForm() {
+            const form = document.getElementById('reviewForm');
+            
+            Object.entries(reviewTemplate).forEach(([category, options]) => {
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'bg-gray-800 p-2 rounded';
+                
+                const title = document.createElement('div');
+                title.className = 'text-blue-400 font-bold mb-1 text-xs';
+                title.textContent = `---{ ${category} }---`;
+                categoryDiv.appendChild(title);
+                
+                options.forEach((option, index) => {
+                    const optionDiv = document.createElement('div');
+                    optionDiv.className = 'py-0.5 cursor-pointer select-none hover:text-blue-400 transition text-xs';
+                    optionDiv.dataset.category = category;
+                    optionDiv.dataset.option = option;
+                    optionDiv.innerHTML = `☐ ${option}`;
+                    
+                    optionDiv.addEventListener('click', function() {
+                        toggleOption(category, option, this);
+                    });
+                    
+                    categoryDiv.appendChild(optionDiv);
+                });
+                
+                form.appendChild(categoryDiv);
+            });
+        }
+
+        function toggleOption(category, option, element) {
+            // Special handling for Audience - allow multiple selections
+            if (category === "Audience") {
+                if (selections[category] && selections[category].includes(option)) {
+                    selections[category] = selections[category].filter(o => o !== option);
+                    element.classList.remove('text-green-400');
+                    element.innerHTML = `☐ ${option}`;
+                } else {
+                    if (!selections[category]) selections[category] = [];
+                    selections[category].push(option);
+                    element.classList.add('text-green-400');
+                    element.innerHTML = `☑ ${option}`;
+                }
+            } else {
+                // For other categories, only one selection allowed
+                const categoryOptions = document.querySelectorAll(`[data-category="${category}"]`);
+                categoryOptions.forEach(opt => {
+                    opt.classList.remove('text-green-400');
+                    opt.innerHTML = `☐ ${opt.dataset.option}`;
+                });
+                
+                selections[category] = option;
+                element.classList.add('text-green-400');
+                element.innerHTML = `☑ ${option}`;
+            }
+        }
+
+        function generateReview() {
+            const gameName = document.getElementById('gameName').value;
+            let review = '';
+            
+            if (gameName) {
+                review += `Game: ${gameName}\n\n`;
+            }
+            
+            Object.entries(reviewTemplate).forEach(([category, options]) => {
+                review += `---{ ${category} }---\n`;
+                
+                options.forEach(option => {
+                    if (category === "Audience") {
+                        const isSelected = selections[category] && selections[category].includes(option);
+                        review += `${isSelected ? '☑' : '☐'} ${option}\n`;
+                    } else {
+                        const isSelected = selections[category] === option;
+                        review += `${isSelected ? '☑' : '☐'} ${option}\n`;
+                    }
+                });
+                
+                review += '\n';
+            });
+            
+            const output = document.getElementById('output');
+            output.textContent = review;
+            output.classList.remove('hidden');
+        }
+
+        function copyToClipboard() {
+            const output = document.getElementById('output');
+            if (output.textContent) {
+                navigator.clipboard.writeText(output.textContent).then(() => {
+                    showNotification('Copied to clipboard!');
+                }).catch(err => {
+                    console.error('Failed to copy:', err);
+                });
+            } else {
+                showNotification('Generate review first!');
+            }
+        }
+
+        function clearSelections() {
+            document.getElementById('gameName').value = '';
+            Object.keys(selections).forEach(key => delete selections[key]);
+            
+            const allOptions = document.querySelectorAll('.cursor-pointer');
+            allOptions.forEach(opt => {
+                opt.classList.remove('text-green-400');
+                opt.innerHTML = `☐ ${opt.dataset.option}`;
+            });
+            
+            const output = document.getElementById('output');
+            output.classList.add('hidden');
+            output.textContent = '';
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification fixed top-5 right-5 bg-green-400 text-gray-900 px-6 py-3 rounded font-bold';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 2000);
+        }
+
+        // Initialize the form on page load
+        initializeForm();
+    </script>
+</body>
+</html>
